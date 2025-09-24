@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Real-Time Chat Application</title>
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+  <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@5.0.0/bundles/stomp.umd.min.js"></script>
+
+  <style>
+    body {
+      background: #f4f7f9;
+    }
+    .chat-box {
+      height: 350px;
+      overflow-y: auto;
+      background: #fff;
+      border-radius: 10px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+      padding: 15px;
+    }
+    .message {
+      padding: 8px 12px;
+      border-radius: 15px;
+      margin-bottom: 10px;
+      max-width: 75%;
+      word-wrap: break-word;
+    }
+    .message.me {
+      background: #007bff;
+      color: #fff;
+      margin-left: auto;
+    }
+    .message.other {
+      background: #e9ecef;
+      color: #333;
+      margin-right: auto;
+    }
+    .chat-input {
+      background: #fff;
+      border-radius: 10px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+      padding: 10px;
+    }
+  </style>
+</head>
+<body>
+<div class="container mt-5">
+  <h2 class="text-center mb-4 fw-bold text-primary">💬 Real-Time Chat</h2>
+
+  <div id="chat" class="chat-box mb-3"></div>
+
+  <div class="chat-input">
+    <div class="mb-3">
+      <input id="senderInput" type="text" class="form-control" placeholder="Enter your name..."/>
+    </div>
+    <div class="input-group">
+      <input id="messageInput" type="text" class="form-control" placeholder="Type a message..."/>
+      <button id="sendMessage" class="btn btn-primary px-4">Send</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  var stompClient = null;
+  var username = "";
+
+  function setConnected(connected) {
+    document.getElementById('sendMessage').disabled = !connected;
+  }
+
+  function connect() {
+    var socket = new SockJS('/chat');
+    stompClient = StompJs.Stomp.over(socket);
+
+    stompClient.connect({}, function (frame) {
+      setConnected(true);
+      stompClient.subscribe('/topic/messages', function (message) {
+        showMessage(JSON.parse(message.body));
+      });
+    });
+  }
+
+  function showMessage(message) {
+    var chat = document.getElementById('chat');
+    var messageElement = document.createElement('div');
+
+    // Check if this is my own message
+    var cssClass = (message.sender === username) ? "me" : "other";
+    messageElement.className = "message " + cssClass;
+    messageElement.textContent = message.sender + ": " + message.content;
+
+    chat.appendChild(messageElement);
+    chat.scrollTop = chat.scrollHeight;
+  }
+
+  function sendMessage() {
+    username = document.getElementById('senderInput').value.trim();
+    var content = document.getElementById('messageInput').value.trim();
+
+    if (!username || !content) return;
+
+    var chatMessage = { sender: username, content: content };
+
+    stompClient.send("/app/sendMessage", {}, JSON.stringify(chatMessage));
+    document.getElementById('messageInput').value = '';
+  }
+
+  document.getElementById('sendMessage').onclick = sendMessage;
+  window.onload = connect;
+</script>
+
+</body>
+</html>
